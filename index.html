@@ -312,6 +312,14 @@ th{color:var(--brand-t)}
         <div id="cContacto"></div>
       </section>
 
+      <section class="card s12" id="secWa" style="display:none">
+        <h2>Campaña de WhatsApp: conversaciones y tipificación</h2>
+        <p class="hint" id="hWa">Conversaciones que Meta dice que empezaron, frente a las que ya están tipificadas en la hoja de WhatsApp. Sigue las fechas elegidas arriba.</p>
+        <div class="kpis" id="waK"></div>
+        <div id="waCamp" class="hint"></div>
+        <div class="scroll" id="waT"></div>
+      </section>
+
       <section class="card s12" id="secInv">
         <div class="cab">
           <div><h2>CPL en el tiempo</h2>
@@ -1050,6 +1058,48 @@ function dibujarColumnasMes(el,items,fmtV){
   });
   el.innerHTML=s+'</svg>';
 }
+/* ---------- WhatsApp: conversaciones de Meta vs tipificadas en la hoja ---------- */
+function waCard(){
+  const sec=$('#secWa');
+  const cv=DATA.conv||{a:[],d:[]};
+  const A=state.desde,B=state.hasta;
+  const dentro=d=>!!d&&(!A||d>=A)&&(!B||d<=B);
+  const filas=DATA.filas.filter(r=>r.p==='whatsapp'&&(!state.oferta||r.o===state.oferta));
+  const hayConv=(cv.d||[]).length>0;
+  if(!filas.length&&!hayConv||(state.oferta&&!filas.length)){sec.style.display='none';return;}
+  sec.style.display='';
+  const dias=new Map(); // día -> {cv, hoja, tip}
+  const dia=d=>{let o=dias.get(d);if(!o){o={cv:0,hoja:0,tip:0};dias.set(d,o);}return o;};
+  const porCamp=new Map();
+  let nConv=0;
+  (cv.d||[]).forEach(x=>{
+    if(!dentro(x[0]))return;
+    nConv+=x[2];dia(x[0]).cv+=x[2];
+    const t=(cv.a||[])[x[1]];const nom=t?t[0]:'(sin campaña)';
+    porCamp.set(nom,(porCamp.get(nom)||0)+x[2]);
+  });
+  let nHoja=0,nTip=0;
+  filas.forEach(r=>{
+    const d=fd(r);if(!dentro(d))return;
+    nHoja++;const o=dia(d);o.hoja++;
+    if(r.e!=='SIN TIPIFICAR'){nTip++;o.tip++;}
+  });
+  const sin=nHoja-nTip;
+  const items=[
+    {c:'k-main',n:hayConv?fmt(nConv):'—',l:'Conversaciones (Meta)',d:hayConv?'Las que Meta dice que empezaron':'Meta aún no informa conversaciones'},
+    {c:'k-main',n:fmt(nHoja),l:'En la hoja de WhatsApp',d:hayConv&&nConv?pct(nHoja,nConv)+' de las conversaciones':'Postulantes anotados'},
+    {c:'k-apto',n:fmt(nTip),l:'Tipificadas',d:hayConv&&nConv?pct(nTip,nConv)+' de las conversaciones':pct(nTip,nHoja)+' de la hoja'},
+    {c:'k-sin',n:fmt(sin),l:'Sin tipificar en la hoja',d:pct(sin,nHoja)+' de la hoja'}
+  ];
+  $('#waK').innerHTML=items.map(i=>'<div class="kpi '+i.c+'"><div class="n">'+i.n+'</div><div class="l">'+i.l+'</div><div class="d">'+i.d+'</div></div>').join('');
+  const camps=[...porCamp.entries()].sort((a,b)=>b[1]-a[1]);
+  $('#waCamp').innerHTML=camps.length?'Conversaciones por campaña: '+camps.map(([k,v])=>k+' <b>'+fmt(v)+'</b>').join(' · '):'';
+  const lista=[...dias.entries()].sort((a,b)=>a[0]<b[0]?1:-1);
+  const MAX=21;
+  const fila=([d,o])=>'<tr><td class="l" style="white-space:nowrap">'+diaLargo(d)+'</td><td>'+(hayConv?fmt(o.cv):'—')+'</td><td>'+fmt(o.hoja)+'</td><td>'+fmt(o.tip)+'</td><td>'+fmt(o.hoja-o.tip)+'</td></tr>';
+  $('#waT').innerHTML=lista.length?'<table><thead><tr><th class="l">Día</th><th>Conversaciones (Meta)</th><th>En la hoja</th><th>Tipificadas</th><th>Sin tipificar</th></tr></thead><tbody>'+lista.slice(0,MAX).map(fila).join('')+'</tbody></table>'+(lista.length>MAX?'<p class="hint">Se muestran los últimos '+MAX+' días del rango.</p>':''):'<p class="hint">No hay movimiento de WhatsApp en estas fechas.</p>';
+}
+
 function invTiempo(){
   const ctx=ctxInv();
   const hay=ctx.ads.length>0;
@@ -1240,6 +1290,7 @@ function render(){
   kpis(rows);
   embudo(rows);
   contactoCard(rows);
+  waCard();
   invTiempo();
   dibujarDia($('#cDia'),rows);
   dibujarMeses($('#cMes'),rows);
